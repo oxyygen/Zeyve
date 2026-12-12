@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aşiretlere göre köy haritası</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+html,body{margin:0;height:100%;font:14px/1.45 system-ui,Segoe UI,sans-serif}
+#map{position:absolute;inset:0}
+.panel{background:#fff;padding:10px 12px;border-radius:8px;box-shadow:0 2px 10px #0003;max-height:70vh;overflow:auto;min-width:200px}
+.panel h3{margin:0 0 6px;font-size:15px}
+.panel label{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}
+.panel i{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #0003}
+.panel small{color:#666;margin-left:auto}
+.panel input[type=search]{width:100%;padding:6px 8px;margin-bottom:8px;box-sizing:border-box;font-size:14px}
+.btns{display:flex;gap:6px;margin:4px 0 8px}.btns button{flex:1;font-size:12px;padding:4px;cursor:pointer}
+.leaflet-tooltip.nm{background:none;border:0;box-shadow:none;padding:0;font-size:11px;font-weight:500;color:#1a1a1a;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+.leaflet-tooltip.nm:before{display:none}
+#map.hide-nm .leaflet-tooltip.nm{display:none}
+.ilce{display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const ILCE=["Arapgir","Arguvan","Divriği"];
+const AS={
+Z:["Zeyve","#d1495b"],C:["Canbeg","#e9a23b"],D:["Drejan","#1b8a9a"],P:["Parçikan","#2f5d9e"],
+A:["Atman","#7b4fb0"],H:["Herdi","#6aa84f"],X:["Alxas","#e57a9c"],K:["Kurmeşan","#a0466e"],
+G:["Koçgiri","#f07c34"],N:["Gıni","#2e9e7f"],R:["Zerikan","#9c7a5b"],S:["Şadili","#4f7a3a"],
+V:["Avşar","#c2562f"],O:["Diğer (ocak / küçük gruplar)","#6b7380"],"-":["Aşiret adı geçmiyor",null]};
+// ad|enlem|boylam|aşiret|nüfus ; bölümler: Arapgir, Arguvan, Divriği
+const RAW=[`Adıuşağı|38.79293|38.60031|Z|Kürt-Hanefi (Zeyve)
+Ağcavenk|38.8678|38.4539|-|
+Akdam|38.7747|38.52847|-|ölü yerleşim
+Akkaya|39.04533|38.32771|-|
+Aktaş|38.93502|38.46941|-|Sünni Türk
+Alıçlı|38.90304|38.47618|-|Alevi Türk
+Arapgir|39.04278|38.48991|-|kısmen Sünni Türk
+Aşağı Çörenge|39.03925|38.48405|-|Alevi/Sünni
+Aşağı Yenice|39.0334|38.49444|-|kısmen Alevi Türk
+Aydoğdu|38.9776|38.4173|-|Alevi Türk
+Bahçeler|38.9236|38.4222|-|Alevi Türk
+Ballıca|38.76815|38.59928|Z|Sünni Türk / Kürt-Hanefi (Zeyve)
+Berenge|39.0373|38.49523|-|20. yy başı kısmen Ermeni
+Beygirli|38.81283|38.63156|Z|Kürt-Hanefi (Zeyve)
+Beypınar|39.09517|38.38799|H|Kürt-Sünni (Herdi)
+Boğazlı|38.9651|38.4253|-|Alevi Türk
+Bostancık|38.89262|38.43331|-|Sünni Türk
+Budak|39.04712|38.52804|-|Sünni Türk
+Bulgurlu|38.9162|38.445|-|
+Cömertli|39.0282|38.4948|-|20. yy başı Ermeni
+Çakırsu|38.87024|38.42378|-|Alevi Türk
+Çaybaşı|39.0423|38.6359|-|Alevi Türk
+Çiğnir|39.0575|38.3598|-|Alevi Türk
+Çimen|39.038|38.6162|-|Alevi Türk
+Çobanlı|39.0433|38.50006|-|Alevi/Sünni
+Çörenge|39.037|38.47897|-|kısmen Alevi Türk
+Deregezen|38.8103|38.5308|-|Türk
+Dikilitaş|39.03406|38.32892|-|Alevi Türk
+Dişterik|38.9394|38.5003|-|
+Düzce|39.05592|38.53869|-|Sünni Türk
+Eğnir|39.09141|38.33499|-|Alevi Türk
+Esikli|38.8476|38.5347|A|kısmen Kürt-Hanefi (Atman)
+Eskiarapgir|38.88169|38.52463|-|Sünni Türk
+Gebeli|38.85262|38.58043|-|kısmen Alevi Türk
+Göz|39.04341|38.44988|-|Sünni Türk
+Gözeli|39.0265|38.4368|-|Alevi Türk
+Günyüzü|38.98095|38.47051|-|Alevi Türk
+Hacıuşağı|38.8213|38.6094|H|Kürt-Hanefi (Herdi)
+Hapuşka|39.08689|38.37041|-|ölü yerleşim
+Haraç|38.87746|38.5821|-|
+Harbuzik|39.0786|38.3794|-|Alevi Türk
+Hezenek|39.02517|38.47967|-|
+Hocaali|39.0377|38.4895|-|Alevi/Sünni
+İlyaskahya|38.78571|38.55434|-|ölü yerleşim
+İn|39.0543|38.6439|-|20. yy başı Ermeni
+Kalınharman|39.0612|38.3126|-|
+Kayakesen|39.01654|38.50506|-|Sünni Türk
+Kayalısu|38.97858|38.53056|-|Alevi Türk
+Kaynak|38.784|38.5187|A|Sünni Türk / Kürt-Hanefi (Atman)
+Kazanç|38.78636|38.54521|Z|Kürt-Hanefi (Zeyve)
+Kebiruşağı|38.8252|38.5982|Z|Kürt-Hanefi (Zeyve)
+Kılıçlı|38.81339|38.63725|Z|Kürt-Hanefi (Zeyve)
+Konducak|38.84189|38.42961|Z|Kürt-Hanefi (Zeyve)
+Koruköy|39.0288|38.5939|-|Sünni Türk
+Kozer|39.00954|38.51344|-|Kürt-Hanefi
+Köseoğlu|39.0431|38.49447|-|Sünni/Alevi Türk
+Levenge|38.7685|38.4761|Z|Kürt-Hanefi (Zeyve)
+Mehmet Akif|39.04831|38.49198|-|Sünni Türk
+Mehmetuşağı|38.8518|38.6052|-|
+Meşeli|38.8252|38.416|Z|Kürt-Hanefi (Zeyve)
+Onar|38.96855|38.57124|-|Alevi Türk / Zaza-Alevi
+Ormansırtı|39.08004|38.62385|-|Sünni Türk
+Osmanpaşa|39.05627|38.47105|-|
+Pacalı|38.8152|38.47043|Z|Kürt-Hanefi (Zeyve)
+Palanga|38.97563|38.46745|-|Alevi Türk
+Pirali|38.8534|38.5963|-|Alevi Türk
+Rutik|38.9888|38.5452|-|
+Rutop|38.8069|38.5535|-|Kürt-Hanefi
+Saray|38.8424|38.4455|Z|Kürt-Hanefi (Zeyve)
+Sekizsu|39.0532|38.4605|-|
+Selamlı|38.95267|38.58856|-|Sünni Türk
+Serge|39.07254|38.513|-|
+Sinikli|38.7656|38.57946|Z|Kürt-Hanefi (Zeyve)
+Sipahiuşağı|38.82545|38.44752|Z|Kürt-Hanefi (Zeyve)
+Suceyin|39.01361|38.32561|-|Alevi Türk
+Sugeçti|39.0287|38.26219|-|Alevi Türk
+Şağıluşağı|39.1222|38.2955|C|Kürt-Hanefi (Canbeg)
+Şerek|38.85043|38.57184|-|
+Şıhlar|39.059|38.4974|-|
+Tanısa|39.09143|38.34881|-|
+Tarhan|39.0978|38.2649|Z|Kürt-Hanefi (Zeyve)
+Taşdelen|38.84435|38.51189|-|Alevi Türk
+Taşdibek|39.10979|38.26237|A|Alevi Kürt (Atman)
+Taşköprü|39.02468|38.29798|-|
+Ulaçlı|38.8633|38.5494|-|Alevi Türk
+Ulupınar|39.0297|38.4667|-|kısmen Alevi Türk
+Üçtepe|38.8435|38.5514|-|
+Yanıklar|39.04219|38.29888|-|Kürt-Sünni
+Yaylacık|39.08498|38.53265|-|Kürt-Hanefi / Sünni Türk
+Yazılı|38.8803|38.4745|-|Alevi Türk
+Yeni|39.04256|38.48635|-|Sünni/Alevi
+Yeşilyayla|39.00147|38.32402|-|Alevi Türk
+Yıldızlar (Zompa)|39.08293|38.27847|Z|Kürt-Hanefi (Zeyve)
+Yoluklu|38.78324|38.60063|Z|Kürt-Hanefi (Zeyve)
+Yukarı Sinikli|38.77194|38.58881|-|
+Yukarı Ulupınar|39.02552|38.45627|-|Alevi/Sünni
+Yukarıyabanlı|38.9893|38.5898|-|Sünni Türk
+Yukarıyenice|39.029|38.4903|-|
+Zohrap|39.03631|38.44922|-|20. yy başı kısmen Ermeni`,
+`Adatepe|38.72744|38.23763|-|
+Adolar|38.74029|38.16882|-|
+Akören|38.8486|38.2368|-|Alevi Türk
+Akuşağı|38.80706|38.41481|C|Kürt-Hanefi (Canbeg)
+Alhasuşağı|38.93834|38.27283|X|Alevi Kürt (Alxas)
+Aliküllük|38.97805|38.13958|-|Alevi Kürt
+Arguvan|38.7818|38.2625|-|kısmen Alevi Türk
+Armutlu|38.84209|38.18034|-|Alevi Türk
+Asar|38.71427|38.21341|-|Alevi Türk
+Asar (bağlı birim)|38.71303|38.19433|-|Alevi Türk
+Asmaca|38.778|38.2146|-|Alevi Türk
+Aşağı Sülmenli|38.74643|38.2666|-|Alevi Türk
+Bahçeli|38.77393|38.43256|C|Kürt-Hanefi (Canbeg)
+Bahçelievler|38.76799|38.26846|-|Alevi Türk
+Ballıca|38.93978|38.23823|-|Alevi Kürt
+Belikler|38.90094|38.28784|-|
+Birimuşağı|38.93137|38.27018|-|
+Bozan|38.831|38.2266|-|Alevi Türk
+Boztepe|38.95834|38.16226|-|Alevi Kürt
+Çakmak|39.04223|38.21256|A|Alevi Kürt (Atman)
+Çamaşırpınarı|39.00835|38.16204|-|
+Çamurlu|38.96992|38.14465|-|Alevi Kürt
+Çarçekler|38.75294|38.37812|Z|Kürt-Sünni (Zeyve)
+Çavuşköy|38.8163|38.2288|-|Alevi Türk
+Çayırlı|38.8966|38.3902|-|Alevi Türk (20. yy başı Ermeni)
+Çevreli|38.8038|38.1892|D|Alevi Türk / Kürt-Hanefi (Drejan)
+Çırakuşağı|38.93375|38.36099|-|
+Çiftlik|38.72997|38.19181|D|Kürt-Hanefi (Drejan)
+Çimenuşağı|38.8937|38.3487|-|Alevi Türk
+Çomukavak|38.78705|38.21637|-|
+Çöllük|38.62311|38.29606|P|Kürt-Sünni (Parçikan)
+Dalhançer|38.79917|38.2283|-|
+Dolaylı|38.7914|38.2761|-|Alevi Türk
+Doydum|38.8084|38.4354|-|Alevi Türk
+Düzova|38.91391|38.26235|-|
+Emirler|38.84244|38.35806|-|
+Ermişli|38.8405|38.388|-|Alevi Türk
+Eşkınlı|39.02008|38.11854|-|Alevi Kürt
+Eymir|38.85992|38.22603|O|Alevi Türk (Şah İbrahim Veli)
+Göçeruşağı|38.96483|38.22864|A|Alevi Kürt (Atman)
+Gökağaç|38.91301|38.29387|A|Alevi Kürt (Atman)
+Gümüşlü|38.6606|38.37|-|Alevi Türk
+Güngören|38.8857|38.2415|-|Alevi Türk
+Gürge|38.92018|38.36046|-|Alevi Türk
+Güveçli|38.78516|38.20915|C|Kürt-Hanefi (Canbeg)
+Güvercinlik|38.71602|38.33935|-|
+Hacılar|38.78129|38.16765|-|
+Hacımusa|38.76705|38.37785|Z|Kürt-Sünni (Zeyve)
+Hakverdi|38.79475|38.16447|D|Kürt-Hanefi (Drejan)
+Halıcı|39.00712|38.1514|-|Alevi Kürt
+Horumhan|38.7384|38.23357|D|Kürt-Hanefi (Drejan)
+İçmece|38.70663|38.42842|P|Alevi Türk / Kürt-Hanefi (Parçikan)
+İncesu (İsaköy)|38.78035|38.34642|-|
+İncesu (Şotik)|39.01257|38.14738|-|Alevi Kürt
+İsaköy|38.756|38.3262|-|Alevi Türk
+Kamerler|38.73051|38.16367|-|
+Karababa|38.6412|38.334|Z|Kürt-Hanefi (Zeyve)
+Karaçamurluk|38.80211|38.29184|A|Alevi Kürt (Atman)
+Karadut|38.77717|38.20347|-|
+Karahüyük|38.814|38.3163|-|Alevi Türk
+Kelolar|38.92097|38.24363|-|
+Kınık|39.0099|38.21885|-|Alevi Kürt
+Kışla|38.73753|38.17775|-|Alevi Türk
+Kızık|38.86978|38.22728|-|Alevi Türk
+Kızılkaya|38.74729|38.19599|-|
+Kızıltaş|39.0039|38.13885|-|Alevi Kürt
+Koçak|38.88132|38.33884|-|Alevi Türk
+Konakbaşı|38.92341|38.34758|-|Alevi Türk
+Koru|38.97791|38.16035|-|Alevi Kürt
+Kömürlük|38.90643|38.25259|A|Alevi Kürt (Atman)
+Körolar|38.92947|38.23356|-|Alevi Kürt
+Kurugöl|39.00617|38.19278|-|Alevi Kürt
+Kuruttaş|38.88481|38.20026|A|Alevi Kürt (Atman)
+Kuyucak|38.80308|38.18054|-|
+Kuyudere|38.85621|38.32384|-|Alevi Türk
+Mısırlı|38.85382|38.35617|-|
+Morhamam|38.6864|38.3814|-|Alevi Türk
+Narmikan|38.77302|38.4071|Z|Kürt-Hanefi (Zeyve)
+Orduçayır|38.75059|38.19618|-|
+Ömerağa|38.76346|38.20278|-|
+Parçikan (Bozburun)|38.64094|38.26665|P|Kürt-Hanefi (Parçikan)
+Sedefuşağı|38.79998|38.19859|-|
+Şerikan|38.78566|38.41486|Z|Kürt-Hanefi (Zeyve)
+Şotik|38.989|38.222|A|Alevi Kürt (Atman)
+Tanımaz|38.9217|38.25439|-|Alevi Kürt
+Tarlacık|38.74808|38.24028|-|Alevi Türk
+Tatkınık|38.767|38.1864|-|Sünni Türk
+Tepebağ|38.7827|38.26713|-|Alevi Türk
+Terpınar|38.98062|38.18722|-|Alevi Kürt
+Tılbız|38.75133|38.15854|-|
+Veli|39.00612|38.12201|-|Alevi Kürt
+Yamaç|38.79776|38.40597|-|kısmen Alevi Türk
+Yeniköy|38.8421|38.26418|-|Alevi Türk
+Yenimahalle|38.7847|38.26052|-|Alevi Türk
+Yenisu (Kızıluşağı)|38.8938|38.36352|Z|Kürt-Hanefi (Zeyve)
+Yoncalı|39.0115|38.2566|A|Alevi Kürt (Atman)
+Yukarı Sülmenli|38.7419|38.25031|V|Alevi Türk (Avşar)
+Yürektaşı|38.769|38.1571|D|Kürt-Hanefi (Drejan)
+Zengolar|38.74085|38.39684|C|Kürt-Sünni (Canbeg)`,
+`Acıgöz|39.4985|37.8256|-|Alevi Türk
+Adatepe|39.4042|38.3804|K|Alevi Kürt (Kurmeşan)
+Ağaçlıgöl|39.168|38.2335|Z|Kürt-Hanefi (Zeyve)
+Ağar|39.4363|38.0555|-|Alevi Türk
+Ahı|39.336|38.0722|-|Alevi Türk
+Ahmetören|39.4458|37.7445|C|Alevi Kürt (Canbeg/Koçgiri)
+Akbaba|39.4313|37.6351|N|Zaza-Alevi (Lolan-Gıni)
+Akçadam|39.20375|38.2128|-|
+Akçalı|39.29999|37.98848|-|Alevi Türk / Zaza-Alevi / Kars muhaciri
+Akmeşe|39.4666|38.0206|-|Alevi Türk
+Akpelit|39.2704|38.3423|-|kısmen Alevi
+Apsal|39.526|37.9623|-|Alevi Türk
+Arhusu|39.37895|38.09347|-|
+Arıkbaşı|39.1711|38.1986|-|Alevi Türk
+Atmalıoğlu|39.2277|38.2939|A|Kürt-Hanefi (Atman)
+Avşarcık|39.2701|37.8431|-|Alevi Türk
+Bağdere|39.37177|38.17317|-|boş
+Bahçeli|39.4105|37.9492|-|Alevi Türk
+Bahtiyar|39.2414|37.9825|-|Alevi Türk
+Balova|39.39406|37.81027|-|Alevi Türk
+Başmuhtar|39.19817|38.22294|-|
+Başören|39.39728|37.77199|-|Alevi Türk
+Bayırlı|39.2059|38.2203|-|Alevi Türk
+Bayırüstü|39.2555|38.1538|-|Alevi Türk
+Beldibi|39.1756|38.2708|Z|Kürt-Hanefi (Zeyve); 20. yy başı Akuşağı
+Beyköy|39.1897|38.214|-|Alevi Türk
+Cürek|39.44122|38.04173|-|Alevi Türk
+Çakırağa|39.4137|37.8291|-|Alevi Türk
+Çakırtarla|39.5244|38.1506|-|Sünni Türk
+Çakmakdüzü|39.1237|38.1689|-|Alevi Türk
+Çaltı|39.3771|38.3551|-|Kürt-Hanefi
+Çamlık|39.5773|38.0886|G|Alevi Kürt (Koçgiri)
+Çamurlu|39.4168|37.7123|C|Alevi Kürt (Canbeg)
+Çartıl|39.29864|37.75257|C|Alevi Kürt (Canbeg)
+Çayören|39.1537|38.1895|-|Alevi Türk
+Çayözü|39.5965|38.1827|O|Alevi Kürt (Ferhatuşağı)
+Çiğdemli|39.2756|38.2203|-|Alevi Türk
+Çimen|39.6406|38.1701|R|Alevi Kürt (Zerikan)
+Çitme|39.5167|38.2333|-|Alevi Kürt
+Çobandurağı|39.3949|38.2894|K|Alevi Kürt (Kurmeşan)
+Çobanlı|39.2563|38.1114|-|Alevi Türk
+Çukuröz|39.2319|38.119|-|Alevi Türk
+Dans|39.36684|38.23543|-|
+Derimli|39.2483|38.1795|-|Alevi Türk
+Dikmeçay|39.4171|37.8708|-|Alevi Türk
+Diktaş|39.4994|37.8875|-|Alevi Türk
+Dişbudak|39.37024|37.79121|-|Alevi Türk
+Divriği|39.37219|38.11756|-|ilçe merkezi
+Doğancık|39.2598|38.1172|-|Alevi Türk
+Dumluca|39.3558|38.0076|-|Alevi Türk
+Duruköy|39.2974|38.3334|-|Sünni Türk
+Eğrisu|39.2255|38.1214|-|Alevi Türk
+Ekinbaşı|39.4232|38.0423|-|Alevi Türk
+Erikli|39.51011|37.99722|-|Alevi Türk
+Eskibeyli|39.49944|38.06538|-|Alevi Türk
+Gedikbaşı|39.4888|38.2462|-|Alevi Türk
+Gezey|39.3745|38.2515|O|Kürt-Hanefi; 20. yy başı Rişvan
+Gökçebel|39.2102|37.9587|-|Alevi Türk
+Gökçeharman|39.3328|37.8026|R|Alevi Kürt / Kürt-Hanefi (Zerikan)
+Gölören|39.4226|37.7677|-|Alevi Türk
+Göndüren|39.21182|38.03175|-|Alevi Türk
+Gözecik (Merkez)|39.25051|38.12324|-|Alevi Türk
+Gözecik (Sincan)|39.4177|37.81351|-|Alevi Türk
+Güçlü|39.2131|38.3007|Z|Kürt-Hanefi (Zeyve); 20. yy başı Akuşağı
+Güdge|39.5332|38.0344|-|Alevi Türk
+Güllüce|39.4452|37.6756|C|Alevi Kürt (Canbeg)
+Günbahçe|39.3501|38.069|-|Alevi Türk
+Güneş|39.3741|37.8595|-|Alevi Türk
+Güneyevler|39.3167|38.05|-|Alevi Türk (20. yy başı Ermeni)
+Güresin|39.28392|38.05321|-|Sünni Türk
+Gürpınar|39.4208|37.7988|-|Alevi Türk
+Güvenkaya|39.3292|37.73577|C|Alevi Kürt (Canbeg)
+Hacıboşlar|39.17802|38.3057|Z|Kürt-Hanefi (Zeyve)
+Halilbey|39.4328|37.6506|C|Alevi Kürt (Canbeg)
+Handere|39.2357|38.2717|Z|Kürt-Hanefi (Zeyve)
+Höbek|39.31475|37.86498|O|Alevi Türk (Ağuiçen)
+Ilıca|39.5251|37.8528|-|
+İkizbaşak|39.2738|38.1846|-|Alevi Türk
+İmirhan|39.4768|37.7158|-|Alevi Türk
+İnallı|39.2966|37.784|-|Alevi Türk
+İnanlı|39.238|38.1334|-|Alevi Türk
+İncirlipınar|39.43891|37.76302|O|Alevi Kürt (Sefkan/Koçgiri)
+Kaledibi|39.6086|38.1174|-|Alevi Türk
+Karaağaçlı|39.3545|37.9371|-|Alevi Türk
+Karabaş Venki|39.46811|38.09509|-|ölü yerleşim (manastır)
+Karakale|39.4949|37.9532|-|Alevi Türk
+Karakuzulu|39.4048|37.9031|-|Alevi Türk
+Karaman|39.42943|37.7003|-|Alevi Türk
+Karasar|39.2592|37.95988|-|Alevi Türk
+Karşıkonak|39.1625|38.2082|-|Alevi Türk
+Karyağan|39.5206|37.8274|-|
+Kavaklısu|39.24263|38.04482|-|Alevi Türk (20. yy başı Ermeni)
+Kayaburun|39.2929|38.0192|-|Alevi Türk (20. yy başı Ermeni)
+Kayacık|39.44101|38.08488|-|Alevi Türk
+Kaygusuz|39.4216|37.779|-|Alevi Türk
+Keçikaya|39.3738|37.8439|-|Alevi Türk
+Keklikpınarı|39.327|37.7812|-|
+Kekliktepe|39.4537|37.9418|-|Alevi Türk
+Kesdoğan|39.35296|38.12829|-|kale
+Kesme|39.4346|38.2726|-|Sünni Türk (20. yy başı Ermeni)
+Kırkgöz|39.44789|37.72374|-|Alevi Türk
+Kızılcaören|39.22325|38.03715|-|Alevi Türk
+Kozlu|39.5416|37.9969|-|
+Kuluncak|39.2656|37.8157|-|Alevi Türk
+Madenli|39.4757|38.2838|-|Alevi Türk
+Maltepe|39.4865|38.1063|-|kısmen Yunanistan göçmeni
+Mursal|39.16864|37.97251|-|Alevi Türk
+Oğulbey|39.2599|38.2074|-|Alevi Türk
+Olukman|39.2341|38.1132|-|Alevi Türk
+Ortaköy|39.2145|38.3155|Z|Kürt-Hanefi (Zeyve)
+Ovacık|39.5328|37.9153|-|Alevi Türk
+Oyuktepe|39.40363|38.13577|-|Alevi Türk
+Ödek|39.24711|37.92435|-|Alevi Türk
+Ölçekli|39.46119|37.83368|-|Alevi Türk
+Ömerli|39.47964|38.26652|-|
+Özbağı|39.39825|37.7424|-|Alevi Türk
+Purunsur|39.4276|38.1103|-|Alevi Türk
+Sarphan|39.4837|37.8099|N|Alevi Kürt (Gıni)
+Selimoğlu|39.2211|38.2673|Z|Kürt-Hanefi (Zeyve)
+Sırçalı|39.39835|37.71954|C|Alevi Kürt (Canbeg)
+Sincan|39.47086|37.88046|-|Alevi Türk
+Soğucak|39.3676|37.8618|-|Alevi Kürt
+Susuzlar|39.50743|37.85519|-|Alevi Türk
+Susuzören|39.2285|37.98243|-|Alevi Türk
+Şahinköy|39.4094|37.8439|-|Alevi Türk
+Tekke|39.3768|37.9034|-|
+Tepehan|39.5204|37.7983|N|Zaza-Alevi (Gıni)
+Tortu|39.4538|37.8691|-|
+Uluçayır|39.211|37.9836|-|Alevi Türk
+Uzunbağ|39.2737|38.1313|-|Alevi Türk
+Uzunkaya|39.27912|37.98059|S|Alevi Kürt (Şadili)
+Üçpınar|39.2551|38.098|-|Alevi Türk
+Ürük|39.1891|37.9673|-|Alevi Türk
+Üzümlü|39.5203|37.9438|-|
+Yağbasan|39.4883|37.7804|N|Zaza-Alevi (Gıni/Canbeg)
+Yalnızsöğüt|39.3081|37.8171|-|Alevi Türk
+Yazı|39.4686|37.9751|-|Alevi Türk
+Yerliçay|39.236|38.058|-|Alevi Türk
+Yeşilyayla|39.2295|38.1487|-|Alevi Türk
+Yeşilyol|39.1861|38.2866|Z|Kürt-Hanefi (Zeyve); 20. yy başı Akuşağı
+Yukarıkuşçu|39.255|38.2668|-|
+Yusufşeyh|39.40958|37.66722|C|Alevi Kürt (Canbeg)
+Yuva|39.4836|37.8348|N|Zaza-Alevi (Gıni)
+Yünlüce|39.235|38.0161|-|Alevi Türk`];
+const P=[];
+RAW.forEach((blk,i)=>blk.trim().split("\n").forEach(l=>{const [n,la,lo,a,nf]=l.split("|");P.push({n,i,la:+la,lo:+lo,a,nf:nf||""})}));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const map=L.map("map",{preferCanvas:true});
+// Not: OpenStreetMap'in kendi sunucuları, bilgisayardan açılan dosyalara (file://) harita görüntüsü vermiyor.
+// Bu yüzden bu tür kullanıma izin veren sağlayıcılar kullanılıyor.
+const carto=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:'&copy; OpenStreetMap katkıcıları &copy; CARTO'}).addTo(map);
+const topo=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:'Tiles &copy; Esri'});
+const uydu=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:'Tiles &copy; Esri, Maxar, Earthstar Geographics'});
+L.control.layers({"Harita (CARTO)":carto,"Topoğrafik (Esri)":topo,"Uydu (Esri)":uydu},null,{position:"topleft"}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+const on={ilce:new Set([0,1,2]),as:new Set(Object.keys(AS))};
+const markers=P.map(p=>{const c=AS[p.a][1]||"#9aa1ab";
+ const m=L.circleMarker([p.la,p.lo],{radius:p.a==="-"?4:7,color:"#fff",weight:1,fillColor:c,fillOpacity:p.a==="-"?.75:.95});
+ m.bindTooltip(esc(p.n),{permanent:true,direction:"right",offset:[5,0],className:"nm"});
+ m.bindPopup(`<b>${esc(p.n)}</b><br>${ILCE[p.i]} · ${esc(p.a==="-"?"aşiret adı geçmiyor":AS[p.a][0])}${p.nf?"<br>"+esc(p.nf):""}<br><a href="https://www.google.com/maps?q=${p.la},${p.lo}" target="_blank">Google Haritalar'da aç</a>`);
+ m.p=p;return m;});
+const ys=markers.find(m=>m.p.n.startsWith("Yenisu"));ys.unbindTooltip();
+const ring=L.circleMarker([ys.p.la,ys.p.lo],{radius:13,color:"#111",weight:2,fill:false,interactive:false});
+const lbl=L.marker([ys.p.la,ys.p.lo],{icon:L.divIcon({className:"",html:'<div style="font-weight:700;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff;transform:translate(16px,-8px)">Yenisu (Kızıluşağı)</div>'}),interactive:false});
+function draw(){markers.forEach(m=>{const v=on.ilce.has(m.p.i)&&on.as.has(m.p.a);v?m.addTo(map):m.remove()});
+ const v=on.ilce.has(1)&&on.as.has(ys.p.a);[ring,lbl].forEach(x=>v?x.addTo(map):x.remove());markers.filter(m=>m.p.a!=="-").forEach(m=>map.hasLayer(m)&&m.bringToFront());}
+const Ctl=L.Control.extend({onAdd(){const d=L.DomUtil.create("div","panel");L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+ const keys=Object.keys(AS).map(k=>[k,P.filter(p=>p.a===k).length]).filter(([,n])=>n).sort((a,b)=>(a[0]==="-")-(b[0]==="-")||b[1]-a[1]);
+ d.innerHTML=`<input type="search" id="q" placeholder="Köy ara (ör. Yenisu)"><label><input type="checkbox" id="nmc" checked>Köy adlarını göster</label><p style="margin:0 0 6px;color:#666;font-size:12px">Adlar 10. yakınlaştırma düzeyinden itibaren görünür.</p><h3>İlçe</h3><div class="ilce">${ILCE.map((t,i)=>`<label><input type="checkbox" data-i="${i}" checked>${t}</label>`).join("")}</div><h3>Aşiret</h3><div class="btns"><button id="all">Tümü</button><button id="none">Hiçbiri</button></div>`+
+  keys.map(([k,n])=>`<label><input type="checkbox" data-a="${k}" checked><i style="background:${AS[k][1]||"#9aa1ab"}"></i>${AS[k][0]}<small>${n}</small></label>`).join("");
+ d.addEventListener("change",e=>{const t=e.target;if(t.dataset.i!==undefined){t.checked?on.ilce.add(+t.dataset.i):on.ilce.delete(+t.dataset.i)}if(t.dataset.a){t.checked?on.as.add(t.dataset.a):on.as.delete(t.dataset.a)}draw();});
+ d.querySelector("#all").onclick=()=>{d.querySelectorAll("[data-a]").forEach(c=>{c.checked=true;on.as.add(c.dataset.a)});draw()};
+ d.querySelector("#none").onclick=()=>{d.querySelectorAll("[data-a]").forEach(c=>{c.checked=false;on.as.delete(c.dataset.a)});draw()};
+ d.querySelector("#q").addEventListener("change",e=>{const t=e.target.value.trim().toLocaleLowerCase("tr");const m=markers.find(m=>m.p.n.toLocaleLowerCase("tr").includes(t));if(t&&m){map.setView(m.getLatLng(),13);if(!map.hasLayer(m))m.addTo(map);m.openPopup()}});
+ d.querySelector("#nmc").addEventListener("change",nm);
+ return d;}});
+function nm(){const c=document.getElementById("nmc");document.getElementById("map").classList.toggle("hide-nm",!(c&&c.checked)||map.getZoom()<10);}
+map.on("zoomend",nm);
+new Ctl({position:"topright"}).addTo(map);
+map.fitBounds(L.latLngBounds(P.map(p=>[p.la,p.lo])).pad(0.05));
+draw();nm();
+}
+</script>
+</body>
+</html>
